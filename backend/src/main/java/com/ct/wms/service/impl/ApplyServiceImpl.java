@@ -12,6 +12,7 @@ import com.ct.wms.security.UserDetailsImpl;
 import com.ct.wms.security.WarehouseDataScope;
 import com.ct.wms.service.ApplyService;
 import com.ct.wms.service.InventoryService;
+import com.ct.wms.service.NotificationService;
 import com.ct.wms.service.OutboundService;
 import com.ct.wms.utils.IdGenerator;
 import lombok.RequiredArgsConstructor;
@@ -55,6 +56,7 @@ public class ApplyServiceImpl implements ApplyService {
     private final InventoryMapper inventoryMapper;
     private final IdGenerator idGenerator;
     private final WarehouseDataScope warehouseDataScope;
+    private final NotificationService notificationService;
 
     @Override
     public Page<Apply> listApplies(Integer pageNum, Integer pageSize, Long warehouseId,
@@ -338,6 +340,9 @@ public class ApplyServiceImpl implements ApplyService {
 
         log.info("申请单创建成功: applyNo={}", applyNo);
 
+        // 通知仓管员（事务提交后发送）
+        notificationService.notifyApplySubmit(apply);
+
         return apply.getId();
     }
 
@@ -452,6 +457,8 @@ public class ApplyServiceImpl implements ApplyService {
 
             log.info("自动创建出库单: applyId={}, outboundId={}", apply.getId(), outboundId);
 
+            notificationService.notifyApplyApproved(apply);
+
         } else if (dto.getApprovalResult() == 2) {
             // 审批拒绝
             apply.setStatus(ApplyStatus.REJECTED);
@@ -459,6 +466,8 @@ public class ApplyServiceImpl implements ApplyService {
 
             log.info("审批拒绝: applyNo={}, approverId={}, reason={}",
                     apply.getApplyNo(), approverId, dto.getApprovalRemark());
+
+            notificationService.notifyApplyRejected(apply);
 
         } else {
             throw new BusinessException(400, "审批结果无效");

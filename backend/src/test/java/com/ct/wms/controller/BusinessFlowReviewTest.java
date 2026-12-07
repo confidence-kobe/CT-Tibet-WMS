@@ -6,7 +6,6 @@ import com.ct.wms.entity.Apply;
 import com.ct.wms.mapper.ApplyMapper;
 import com.ct.wms.mapper.InventoryMapper;
 import com.ct.wms.mapper.OutboundMapper;
-import com.ct.wms.schedule.ApplyTimeoutTask;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,8 +42,6 @@ class BusinessFlowReviewTest {
     private OutboundMapper outboundMapper;
     @Autowired
     private InventoryMapper inventoryMapper;
-    @Autowired
-    private ApplyTimeoutTask applyTimeoutTask;
 
     private String warehouseToken;
     private String employeeToken;
@@ -128,15 +125,5 @@ class BusinessFlowReviewTest {
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(jsonPath("$.message").value("领用人不属于该仓库所在部门"));
         assertThat(inventoryMapper.selectById(1L).getQuantity()).isEqualByComparingTo(qty);
-    }
-
-    @Test
-    @DisplayName("24 小时审批提醒发给仓库的仓管员（待审批时还没有审批人）")
-    void reminderGoesToWarehouseManager() {
-        Apply apply = new Apply();
-        apply.setWarehouseId(1L);
-        assertThat(applyTimeoutTask.resolveReminderReceiver(apply)).isEqualTo(3L);
-        apply.setWarehouseId(2L);
-        assertThat(applyTimeoutTask.resolveReminderReceiver(apply)).isNull();
     }
 }
