@@ -159,3 +159,42 @@ knife4j:
     language: zh_cn
     swagger-model-name: 实体类列表
   production: true
+
+# 微信小程序（登录 + 订阅消息）
+# AppSecret 是密钥，只通过环境变量 WECHAT_APP_SECRET 提供（写在 .env.local 或服务器环境变量里），不要提交到 Git。
+# 没有配置 AppSecret 时，微信登录和微信推送自动关闭，其他功能不受影响。
+wechat:
+  miniapp:
+    app-id: ${WECHAT_APP_ID:wxc163e6dca5112fd3}
+    app-secret: ${WECHAT_APP_SECRET:}
+    # 点击推送消息打开哪个版本：developer 开发版 / trial 体验版 / formal 正式版
+    miniprogram-state: ${WECHAT_MINIPROGRAM_STATE:formal}
+    # 订阅消息模板：在微信公众平台 → 功能 → 订阅消息 里选用模板，把模板 ID 填到对应环境变量。
+    # data 的字段名（thing1、phrase3……）必须和模板详情里的字段名一致，选用的模板不同就要改这里。
+    # 可用变量见 docs/微信登录与消息推送.md
+    templates:
+      approval-result:          # 审批结果 → 申请人
+        id: ${WECHAT_TPL_APPROVAL_RESULT:}
+        page: pages/apply/detail?id={applyId}
+        data:
+          character_string1: "{applyNo}"
+          thing2: "{materials}"
+          phrase3: "{result}"
+          thing4: "{remark}"
+          time5: "{time}"
+      new-apply:                # 新申请待审批 / 超 24 小时未审批 → 仓管员
+        id: ${WECHAT_TPL_NEW_APPLY:}
+        page: pages/approval/detail?id={applyId}
+        data:
+          name1: "{applicant}"
+          thing2: "{materials}"
+          time3: "{applyTime}"
+          character_string4: "{applyNo}"
+      pickup-reminder:          # 快到 7 天领取期限 / 超时自动取消 → 领用人
+        id: ${WECHAT_TPL_PICKUP_REMINDER:}
+        page: pages/apply/detail?id={applyId}
+        data:
+          character_string1: "{applyNo}"
+          thing2: "{materials}"
+          thing3: "{notice}"
+          time4: "{deadline}"
