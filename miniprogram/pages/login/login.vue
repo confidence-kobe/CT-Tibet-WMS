@@ -35,8 +35,13 @@
 
     <!-- 底部登录区域 -->
     <view class="login-footer">
+      <!-- 微信免密登录中 -->
+      <view v-if="autoLogging" class="auto-login">
+        <text class="auto-login-text">正在通过微信自动登录...</text>
+      </view>
+
       <!-- 账号密码登录（与 PC 端账号相同） -->
-      <view class="login-form">
+      <view v-else class="login-form">
         <input
           v-model="form.username"
           class="form-input"
@@ -56,6 +61,7 @@
       </view>
 
       <button
+        v-if="!autoLogging"
         class="login-btn"
         type="primary"
         :loading="loading"
@@ -66,15 +72,7 @@
         <text v-else>登录中...</text>
       </button>
 
-      <!-- 微信一键登录：后端接口尚未实现（需小程序 AppID/AppSecret），暂不显示 -->
-      <button
-        v-if="wechatLoginEnabled"
-        class="login-btn wechat-btn"
-        :disabled="loading"
-        @click="handleWechatLogin"
-      >
-        <text>微信一键登录</text>
-      </button>
+      <text v-if="isWechat" class="bind-tip">首次登录后会绑定当前微信，下次打开自动登录</text>
 
       <view class="tips">
         <text class="tip-text">登录即表示同意</text>
@@ -88,40 +86,34 @@
 
 <script>
 import api from '@/api'
+import { getLoginCode } from '@/utils/wechat.js'
 
 export default {
   data() {
     return {
       loading: false,
-      // 微信登录待后端接入后开启
-      wechatLoginEnabled: false,
+      autoLogging: false,
+      isWechat: false,
       form: {
         username: '',
         password: ''
       }
     }
   },
+
   methods: {
-    // 账号密码登录
+    // 账号密码登录；在微信里登录时顺便绑定当前微信
     async handlePasswordLogin() {
       const username = this.form.username.trim()
       if (!username || !this.form.password) {
         uni.showToast({ title: '请输入用户名和密码', icon: 'none' })
         return
       }
-
       this.loading = true
       try {
-        const res = await api.auth.login({ username, password: this.form.password })
-        const { token, user } = res.data
-        this.$store.commit('SET_TOKEN', token)
-        this.$store.commit('SET_USER_INFO', user)
-
-        uni.showToast({ title: '登录成功', icon: 'success', duration: 1000 })
-        setTimeout(() => {
-          this.loading = false
-          uni.switchTab({ url: '/pages/index/index' })
-        }, 1000)
+        const wxCode = await getLoginCode()
+        const res = await api.auth.login({ username, password: this.form.password, wxCode })
+        this.onLoginSuccess(res.data, '登录成功')
       } catch (err) {
         // 错误提示（如用户名或密码错误）已由 request.js 展示
         this.loading = false
@@ -129,128 +121,44 @@ export default {
       }
     },
 
-    // 微信登录
-    handleWechatLogin() {
-      // 检查是否在微信环境
-      // #ifdef MP-WEIXIN
-      this.getWechatCode()
-      // #endif
-
-      // #ifndef MP-WEIXIN
-      uni.showToast({
-        title: '请在微信小程序中使用',
-        icon: 'none'
-      })
-      // #endif
-    },
-
-    // 获取微信code
-    getWechatCode() {
-      this.loading = true
-
-      uni.login({
-        provider: 'weixin',
-        success: (res) => {
-          console.log('获取code成功', res.code)
-          if (res.code) {
-            // 获取用户信息授权
-            this.getUserProfile(res.code)
-          } else {
-            this.loading = false
-            uni.showToast({
-              title: '获取登录凭证失败',
-              icon: 'none'
-            })
-          }
-        },
-        fail: (err) => {
-          this.loading = false
-          console.error('获取code失败', err)
-          uni.showToast({
-            title: '微信登录失败',
-            icon: 'none'
-          })
-        }
-      })
-    },
-
-    // 获取用户信息
-    getUserProfile(code) {
-      // uni-app获取用户信息
-      uni.getUserProfile({
-        desc: '用于完善用户资料',
-        success: (res) => {
-          console.log('获取用户信息成功', res.userInfo)
-
-          const { encryptedData, iv } = res
-
-          // 调用后端登录接口
-          this.loginToBackend(code, encryptedData, iv)
-        },
-        fail: (err) => {
-          this.loading = false
-          console.error('获取用户信息失败', err)
-          uni.showToast({
-            title: '需要授权才能使用',
-            icon: 'none'
-          })
-        }
-      })
-    },
-
-    // 调用后端登录接口
-    async loginToBackend(code, encryptedData, iv) {
-      try {
-        uni.showLoading({ title: '登录中...' })
-
-        const res = await api.auth.wechatLogin({
-          code: code,
-          encryptedData: encryptedData,
-          iv: iv
-        })
-
-        uni.hideLoading()
-        console.log('登录成功', res)
-
-        if (res.code === 200) {
-          const { token, user, isNewUser } = res.data
-
-          // 保存token和用户信息
-          this.$store.commit('SET_TOKEN', token)
-          this.$store.commit('SET_USER_INFO', user)
-
-          uni.showToast({
-            title: isNewUser ? '欢迎新用户' : '登录成功',
-            icon: 'success',
-            duration: 1500
-          })
-
-          // 延迟跳转到首页
-          setTimeout(() => {
-            this.loading = false
-            uni.switchTab({
-              url: '/pages/index/index'
-            })
-          }, 1500)
-        }
-      } catch (err) {
-        this.loading = false
-        uni.hideLoading()
-        console.error('登录失败', err)
-        // 错误已由request.js自动处理，这里只需记录日志
+    // 打开小程序时尝试微信免密登录；没绑定或失败就显示账号密码登录
+    async tryWechatLogin() {
+      const code = await getLoginCode()
+      if (!code) {
+        return
       }
+      this.autoLogging = true
+      try {
+        const res = await api.auth.wechatLogin(code)
+        this.onLoginSuccess(res.data, '欢迎回来')
+      } catch (err) {
+        this.autoLogging = false
+      }
+    },
+
+    onLoginSuccess(data, message) {
+      const { token, user } = data
+      this.$store.commit('SET_TOKEN', token)
+      this.$store.commit('SET_USER_INFO', user)
+      uni.showToast({ title: message, icon: 'success', duration: 800 })
+      setTimeout(() => {
+        this.loading = false
+        uni.switchTab({ url: '/pages/index/index' })
+      }, 800)
     }
   },
 
   onLoad() {
-    // 检查是否已登录
+    // #ifdef MP-WEIXIN
+    this.isWechat = true
+    // #endif
+
     const token = uni.getStorageSync('token')
     if (token) {
-      // 已登录，直接跳转到首页
-      uni.switchTab({
-        url: '/pages/index/index'
-      })
+      uni.switchTab({ url: '/pages/index/index' })
+      return
     }
+    this.tryWechatLogin()
   }
 }
 </script>
@@ -397,6 +305,25 @@ export default {
 
 .form-placeholder {
   color: #999999;
+}
+
+.auto-login {
+  display: flex;
+  justify-content: center;
+  padding: 48rpx 0;
+}
+
+.auto-login-text {
+  color: #ffffff;
+  font-size: 30rpx;
+}
+
+.bind-tip {
+  display: block;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 24rpx;
+  margin-top: 24rpx;
 }
 
 .wechat-btn {

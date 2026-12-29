@@ -75,6 +75,13 @@ JWT_SECRET=$SECRET
 # MySQL 账号密码：和你本机 MySQL 不一致时改这里
 DB_USER=root
 DB_PASSWORD=root
+# 微信小程序（见 docs/微信登录与消息推送.md）。AppSecret 不填则不启用微信登录和微信推送
+WECHAT_APP_SECRET=
+WECHAT_TPL_APPROVAL_RESULT=
+WECHAT_TPL_NEW_APPLY=
+WECHAT_TPL_PICKUP_REMINDER=
+# 点击推送打开的版本：developer 开发版 / trial 体验版 / formal 正式版
+WECHAT_MINIPROGRAM_STATE=developer
 EOF
   ok "首次运行，已生成 .env.local（随机 JWT 密钥）"
 else

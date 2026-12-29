@@ -25,4 +25,7 @@ public class LoginRequest {
 
     @Schema(description = "登录类型(PASSWORD-密码登录 PHONE-手机号登录 WECHAT-微信登录 ENTERPRISE_WECHAT-企业微信登录)")
     private String loginType = "PASSWORD";
+
+    @Schema(description = "小程序 wx.login 得到的 code；传了则登录成功后把当前微信绑定到该账号，之后可免密登录")
+    private String wxCode;
 }

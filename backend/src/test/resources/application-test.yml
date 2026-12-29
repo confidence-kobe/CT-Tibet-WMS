@@ -49,3 +49,26 @@ jwt:
 # CORS 测试环境配置
 cors:
   allowed-origins: http://localhost:5173
+
+# 通知同步发送，便于测试断言
+wms:
+  notify:
+    async: false
+
+wechat:
+  miniapp:
+    app-id: wx-test-appid
+    app-secret: test-secret
+    templates:
+      approval-result:
+        id: TPL_RESULT
+        page: pages/apply/detail?id={applyId}
+        data:
+          character_string1: "{applyNo}"
+          phrase3: "{result}"
+          thing4: "{remark}"
+      new-apply:
+        id: TPL_NEW
+        data:
+          name1: "{applicant}"
+          thing2: "{materials}"

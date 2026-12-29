@@ -42,6 +42,13 @@ if not defined NEW_SECRET goto fail_secret
 >> "%ENV_FILE%" echo # MySQL 账号密码：和你本机 MySQL 不一致时改这里
 >> "%ENV_FILE%" echo DB_USER=root
 >> "%ENV_FILE%" echo DB_PASSWORD=root
+>> "%ENV_FILE%" echo # 微信小程序（见 docs\微信登录与消息推送.md）。AppSecret 不填则不启用微信登录和微信推送
+>> "%ENV_FILE%" echo WECHAT_APP_SECRET=
+>> "%ENV_FILE%" echo WECHAT_TPL_APPROVAL_RESULT=
+>> "%ENV_FILE%" echo WECHAT_TPL_NEW_APPLY=
+>> "%ENV_FILE%" echo WECHAT_TPL_PICKUP_REMINDER=
+>> "%ENV_FILE%" echo # 点击推送打开的版本：developer 开发版 / trial 体验版 / formal 正式版
+>> "%ENV_FILE%" echo WECHAT_MINIPROGRAM_STATE=developer
 echo   OK 首次运行，已生成 .env.local（随机 JWT 密钥）
 goto env_load
 :env_exists

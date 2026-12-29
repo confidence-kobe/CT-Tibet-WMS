@@ -161,6 +161,7 @@
 <script>
 import api from '@/api'
 import { mapState } from 'vuex'
+import { loadWechatConfig, requestSubscribe } from '@/utils/wechat.js'
 
 export default {
   data() {
@@ -264,6 +265,8 @@ export default {
     },
 
     async handleApprove() {
+      // 续订一条"新申请待审批"微信通知
+      await requestSubscribe(['new-apply'])
       try {
         uni.showLoading({ title: '处理中...' })
 
@@ -306,6 +309,8 @@ export default {
         return
       }
 
+      await requestSubscribe(['new-apply'])
+
       try {
         uni.showLoading({ title: '处理中...' })
 
@@ -341,6 +346,7 @@ export default {
   },
 
   onLoad(options) {
+    loadWechatConfig()
     if (options.id) {
       this.id = options.id
       this.loadData()

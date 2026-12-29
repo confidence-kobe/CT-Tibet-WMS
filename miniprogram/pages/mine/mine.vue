@@ -109,10 +109,12 @@ export default {
     async handleLogout() {
       uni.showModal({
         title: '提示',
-        content: '确定要退出登录吗？',
+        content: '退出后下次需要重新输入账号密码登录，确定退出吗？',
         success: async (res) => {
           if (res.confirm) {
             try {
+              // 解除微信绑定，否则下次打开会自动登录回这个账号（换人使用时需要）
+              await api.auth.wechatUnbind().catch(() => {})
               // 调用退出登录API
               await api.auth.logout()
             } catch (err) {

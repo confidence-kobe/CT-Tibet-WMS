@@ -4,7 +4,7 @@
     <view class="section">
       <text class="section-title">待办</text>
       <view class="todo-row">
-        <view class="todo-card" @click="go('/pages/approval/list')">
+        <view class="todo-card" @click="goApproval">
           <text class="todo-count">{{ pendingTasks.pendingApproval || 0 }}</text>
           <text class="todo-label">待审批</text>
         </view>
@@ -12,6 +12,9 @@
           <text class="todo-count">{{ pendingTasks.pendingPickup || 0 }}</text>
           <text class="todo-label">待领取</text>
         </view>
+      </view>
+      <view v-if="wechatReady" class="notify-bar" @click="enableNotify">
+        <text>🔔 开启微信通知：有新申请时提醒我 ›</text>
       </view>
       <view v-if="pendingTasks.lowStockAlert > 0" class="alert-bar" @click="goInventory">
         <text>⚠️ {{ pendingTasks.lowStockAlert }} 种物资库存偏低，去看看 ›</text>
@@ -33,12 +36,14 @@
 
 <script>
 import { mapState } from 'vuex'
+import { loadWechatConfig, requestSubscribe } from '@/utils/wechat.js'
 
 export default {
   name: 'Workbench',
 
   data() {
     return {
+      wechatReady: false,
       actions: [
         { icon: '📥', label: '快速入库', url: '/pages/inbound/create' },
         { icon: '📤', label: '快速出库', url: '/pages/outbound/create' },
@@ -56,6 +61,18 @@ export default {
     // 父页面 onShow 时调用，刷新待办数量
     refresh() {
       this.$store.dispatch('getPendingTasks')
+      loadWechatConfig().then((cfg) => {
+        this.wechatReady = !!(cfg && cfg.enabled && cfg.templates && cfg.templates['new-apply'])
+      })
+    },
+    // 微信订阅消息是"允许一次收一条"，点一次续订一条；勾选"总是保持以上选择"后不再弹窗
+    async enableNotify() {
+      await requestSubscribe(['new-apply'])
+      uni.showToast({ title: '已设置', icon: 'none' })
+    },
+    async goApproval() {
+      await requestSubscribe(['new-apply'])
+      this.go('/pages/approval/list')
     },
     go(url) {
       uni.navigateTo({ url })
@@ -127,6 +144,15 @@ export default {
   font-size: $font-size-sm;
   color: rgba(255, 255, 255, 0.9);
   margin-top: $spacing-xs;
+}
+
+.notify-bar {
+  margin-top: $spacing-md;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-md;
+  background: $bg-secondary;
+  color: $text-secondary;
+  font-size: $font-size-sm;
 }
 
 .alert-bar {

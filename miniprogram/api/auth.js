@@ -23,18 +23,27 @@ export function login(data) {
 }
 
 /**
- * 微信小程序登录
- * @param {Object} data - 登录信息
- * @param {string} data.code - 微信登录凭证
- * @param {string} data.encryptedData - 加密数据
- * @param {string} data.iv - 加密算法初始向量
- * @returns {Promise} 返回token和用户信息
+ * 微信免密登录（静默请求，失败不弹提示）
+ * 微信还没绑定账号时返回 code=1101，此时显示账号密码登录
+ * @param {string} code - wx.login 得到的登录凭证
  */
-export function wechatLogin(data) {
+export function wechatLogin(code) {
   return $uRequest({
     url: '/api/auth/wechat-login',
     method: 'POST',
-    data
+    data: { code },
+    silent: true
+  })
+}
+
+/**
+ * 解除当前账号的微信绑定（退出登录时调用）
+ */
+export function wechatUnbind() {
+  return $uRequest({
+    url: '/api/auth/wechat-unbind',
+    method: 'POST',
+    silent: true
   })
 }
 
@@ -74,6 +83,7 @@ export function getCurrentUser() {
 export default {
   login,
   wechatLogin,
+  wechatUnbind,
   refreshToken,
   logout,
   getCurrentUser

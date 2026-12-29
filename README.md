@@ -267,6 +267,8 @@ npm run dev
 
 小程序不能在浏览器中运行，需要用 [微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html) 导入 `miniprogram` 目录。
 
+微信免密登录和微信消息推送需要在 `.env.local` 填写小程序 AppSecret 和订阅消息模板 ID，步骤见 [docs/微信登录与消息推送.md](docs/微信登录与消息推送.md)。不填也能正常使用账号密码登录和站内消息。
+
 ### Docker 方式（尚未验证）
 
 `docker-start.sh`、`docker-compose*.yml` **尚未按当前代码完整验证**：数据库初始化已修正为执行上面三个脚本，但整体流程未实际运行过。本地开发建议用一键启动脚本。

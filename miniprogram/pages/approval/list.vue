@@ -123,6 +123,7 @@
 <script>
 import api from '@/api'
 import { toPage } from '@/utils/page'
+import { loadWechatConfig, requestSubscribe } from '@/utils/wechat.js'
 
 export default {
   data() {
@@ -252,6 +253,9 @@ export default {
         return
       }
 
+      // 仓管员每审批一次，顺便续订一条"新申请待审批"微信通知
+      await requestSubscribe(['new-apply'])
+
       this.submitting = true
 
       try {
@@ -289,6 +293,7 @@ export default {
 
   onLoad() {
     this.loadData()
+    loadWechatConfig()
   },
 
   onShow() {

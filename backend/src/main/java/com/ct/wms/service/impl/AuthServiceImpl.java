@@ -11,7 +11,10 @@ import com.ct.wms.mapper.DeptMapper;
 import com.ct.wms.mapper.RoleMapper;
 import com.ct.wms.mapper.UserMapper;
 import com.ct.wms.service.AuthService;
+import com.ct.wms.common.enums.UserStatus;
 import com.ct.wms.utils.JwtUtils;
+import com.ct.wms.wechat.WechatClient;
+import com.ct.wms.wechat.WechatProperties;
 import com.ct.wms.utils.RedisUtils;
 import com.ct.wms.vo.LoginVO;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +29,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -58,6 +62,11 @@ public class AuthServiceImpl implements AuthService {
     private final DeptMapper deptMapper;
     private final JwtUtils jwtUtils;
     private final Environment environment;
+    private final WechatClient wechatClient;
+    private final WechatProperties wechatProperties;
+
+    /** 微信未绑定账号 */
+    public static final int CODE_WECHAT_NOT_BOUND = 1101;
 
     @Value("${jwt.expiration}")
     private Long jwtExpiration;
@@ -118,6 +127,11 @@ public class AuthServiceImpl implements AuthService {
         // 登录成功：清除失败计数、更新登录时间和IP
         clearLoginFail(username);
         updateLoginInfo(user.getId());
+
+        // 小程序首次用账号密码登录时顺便绑定微信，之后打开小程序可免密登录
+        if (StringUtils.hasText(request.getWxCode())) {
+            bindWechat(user, request.getWxCode());
+        }
 
         // 构建响应
         LoginVO.UserInfo userInfo = buildUserInfo(user, role);
@@ -193,6 +207,78 @@ public class AuthServiceImpl implements AuthService {
     /**
      * 构建返回给前端的用户信息（登录和获取当前用户共用）
      */
+    @Override
+    public LoginVO wechatLogin(String code) {
+        if (!StringUtils.hasText(code)) {
+            throw new BusinessException(400, "缺少微信登录凭证");
+        }
+        String openId;
+        try {
+            openId = wechatClient.code2OpenId(code);
+        } catch (WechatClient.WechatException e) {
+            throw new BusinessException(CODE_WECHAT_NOT_BOUND, e.getMessage());
+        }
+        User user = userMapper.selectOne(new LambdaQueryWrapper<User>().eq(User::getWechatOpenid, openId));
+        if (user == null) {
+            throw new BusinessException(CODE_WECHAT_NOT_BOUND, "该微信还没有绑定账号，请用账号密码登录一次完成绑定");
+        }
+        if (user.getStatus() == UserStatus.DISABLED) {
+            throw new BusinessException(403, "账号已停用，请联系管理员");
+        }
+        Role role = roleMapper.selectById(user.getRoleId());
+        if (role == null) {
+            throw new BusinessException(401, "用户角色不存在");
+        }
+        String token = jwtUtils.generateToken(user.getId(), user.getUsername());
+        updateLoginInfo(user.getId());
+        log.info("微信免密登录: userId={}", user.getId());
+        return LoginVO.builder()
+                .token(token)
+                .tokenType("Bearer")
+                .expiresIn(jwtExpiration)
+                .user(buildUserInfo(user, role))
+                .build();
+    }
+
+    @Override
+    public void unbindWechat() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null) {
+            return;
+        }
+        userMapper.update(null, new LambdaUpdateWrapper<User>()
+                .eq(User::getUsername, authentication.getName())
+                .set(User::getWechatOpenid, null));
+        log.info("解除微信绑定: username={}", authentication.getName());
+    }
+
+    /**
+     * 绑定微信。一个微信只能绑定一个账号：如果这个微信之前绑定了别的账号，转到当前账号
+     * （能输对当前账号密码，说明是本人在用这台手机）。绑定失败不影响本次登录。
+     */
+    private void bindWechat(User user, String code) {
+        if (!wechatProperties.isEnabled()) {
+            return;
+        }
+        try {
+            String openId = wechatClient.code2OpenId(code);
+            if (openId.equals(user.getWechatOpenid())) {
+                return;
+            }
+            userMapper.update(null, new LambdaUpdateWrapper<User>()
+                    .eq(User::getWechatOpenid, openId)
+                    .ne(User::getId, user.getId())
+                    .set(User::getWechatOpenid, null));
+            userMapper.update(null, new LambdaUpdateWrapper<User>()
+                    .eq(User::getId, user.getId())
+                    .set(User::getWechatOpenid, openId));
+            user.setWechatOpenid(openId);
+            log.info("绑定微信成功: userId={}", user.getId());
+        } catch (Exception e) {
+            log.warn("绑定微信失败（不影响登录）: userId={}, {}", user.getId(), e.getMessage());
+        }
+    }
+
     private LoginVO.UserInfo buildUserInfo(User user, Role role) {
         Dept dept = user.getDeptId() != null ? deptMapper.selectById(user.getDeptId()) : null;
         return LoginVO.UserInfo.builder()
@@ -209,6 +295,7 @@ public class AuthServiceImpl implements AuthService {
                 .avatar(user.getAvatar())
                 .lastLoginTime(user.getLastLoginTime())
                 .lastLoginIp(user.getLastLoginIp())
+                .wechatBound(StringUtils.hasText(user.getWechatOpenid()))
                 .build();
     }
 

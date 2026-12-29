@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 /**
  * NotificationService 集成测试
- * 验证通知方法在测试环境（无 RabbitMQ）下不抛出异常
+ * 验证通知方法在缺数据、未配置微信时不抛出异常
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -53,10 +53,10 @@ public class NotificationServiceImplTest {
     }
 
     @Test
-    public void testNotifyOutboundPendingDoesNotThrow() {
+    public void testNotifyPickupReminderDoesNotThrow() {
         Outbound outbound = outboundMapper.selectById(1L);
         if (outbound == null) return;
-        assertDoesNotThrow(() -> notificationService.notifyOutboundPending(outbound));
+        assertDoesNotThrow(() -> notificationService.notifyPickupReminder(outbound, 2));
     }
 
     @Test

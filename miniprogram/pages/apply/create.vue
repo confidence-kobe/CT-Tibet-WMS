@@ -201,6 +201,7 @@
 <script>
 import api from '@/api'
 import { fetchAllPages } from '@/utils/fetchAll'
+import { loadWechatConfig, requestSubscribe } from '@/utils/wechat.js'
 
 export default {
   data() {
@@ -537,6 +538,9 @@ export default {
         return
       }
 
+      // 请员工允许接收"审批结果"和"领取提醒"微信通知（每允许一次可收到一条）
+      await requestSubscribe(['approval-result', 'pickup-reminder'])
+
       this.submitting = true
       uni.showLoading({ title: '提交中...' })
 
@@ -578,6 +582,7 @@ export default {
 
   onLoad() {
     this.loadWarehouses()
+    loadWechatConfig()
   }
 }
 </script>

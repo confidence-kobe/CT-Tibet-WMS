@@ -34,6 +34,16 @@ export function $uRequest(options = {}) {
       success: (res) => {
         const data = res.data
 
+        // silent：静默请求（如启动时的微信免密登录），不弹提示、不跳登录页
+        if (options.silent) {
+          if ((res.statusCode === 200 || res.statusCode === 201) && data && (data.code === 200 || data.code === 201)) {
+            resolve(data)
+          } else {
+            reject(data || { code: res.statusCode })
+          }
+          return
+        }
+
         // HTTP 状态码处理
         if (res.statusCode === 200 || res.statusCode === 201) {
           // 业务状态码处理
@@ -69,6 +79,10 @@ export function $uRequest(options = {}) {
       },
       fail: (err) => {
         console.error(`[Request Fail] ${options.url}`, err)
+        if (options.silent) {
+          reject({ code: -1, message: '网络连接失败' })
+          return
+        }
         let message = '网络连接失败，请检查网络设置'
         if (err.errMsg.includes('timeout')) {
           message = '请求超时，请重试'
